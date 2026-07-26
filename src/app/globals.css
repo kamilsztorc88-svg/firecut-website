@@ -1,26 +1,91 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --color-ink: #08090b;
+  --color-graphite: #131519;
+  --color-anthracite: #1b1e23;
+  --color-steel: #2a2e35;
+  --color-steel-light: #3a3f47;
+  --color-paper: #f4f5f6;
+  --color-mist: #9aa1ab;
+  --color-mist-dim: #6b7078;
+  --color-alarm: #e2231a;
+  --color-alarm-bright: #ff3b30;
+  --color-alarm-dim: #7a1410;
+
+  --font-display: var(--font-space-grotesk);
+  --font-body: var(--font-inter);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: var(--color-ink);
+  --color-graphite: var(--color-graphite);
+  --color-anthracite: var(--color-anthracite);
+  --color-steel: var(--color-steel);
+  --color-steel-light: var(--color-steel-light);
+  --color-paper: var(--color-paper);
+  --color-mist: var(--color-mist);
+  --color-mist-dim: var(--color-mist-dim);
+  --color-alarm: var(--color-alarm);
+  --color-alarm-bright: var(--color-alarm-bright);
+  --color-alarm-dim: var(--color-alarm-dim);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+
+  --animate-pulse-glow: pulse-glow 2.4s ease-in-out infinite;
+  --animate-signal-flow: signal-flow 2.8s linear infinite;
+  --animate-scan-line: scan-line 6s linear infinite;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--color-alarm);
+  color: var(--color-paper);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.55; filter: drop-shadow(0 0 0px var(--color-alarm)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 14px var(--color-alarm)); }
+}
+
+@keyframes signal-flow {
+  0% { stroke-dashoffset: 240; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes scan-line {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
