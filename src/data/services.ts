@@ -29,7 +29,7 @@ export const services: (ServiceTile & { details: string[] })[] = [
     slug: "projekt-pwp",
     title: "Projekt PWP",
     description:
-      "Dokumentacja projektowa, schematy, opisy działania i zestawienie urządzeń.",
+      "Projekt wyłącznika przeciwpożarowego prądu — dokumentacja projektowa, schematy, opisy działania i zestawienie urządzeń.",
     icon: "blueprint",
     details: [
       "Schematy elektryczne i opis działania układu",
@@ -41,7 +41,7 @@ export const services: (ServiceTile & { details: string[] })[] = [
     slug: "uzgodnienie-pwp",
     title: "Uzgodnienie PWP",
     description:
-      "Przygotowanie dokumentacji do uzgodnienia z rzeczoznawcą do spraw zabezpieczeń przeciwpożarowych.",
+      "Uzgodnienie PWP z rzeczoznawcą do spraw zabezpieczeń przeciwpożarowych — kompletna dokumentacja i wsparcie w całym procesie.",
     icon: "agreement",
     details: [
       "Komplet dokumentacji w formie oczekiwanej przez rzeczoznawcę",
@@ -77,7 +77,7 @@ export const services: (ServiceTile & { details: string[] })[] = [
     slug: "produkcja-prefabrykacja",
     title: "Produkcja i prefabrykacja",
     description:
-      "Produkcja kompletnych zestawów, obudów, układów sterowania i elementów wykonawczych.",
+      "Produkcja wyłączników PWP i kompletnych zestawów — obudowy, układy sterowania i elementy wykonawcze.",
     icon: "factory",
     details: [
       "Wykonanie zgodnie z zatwierdzoną konfiguracją",

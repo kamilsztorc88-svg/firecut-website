@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { siteConfig } from "@/lib/site-config";
-import { SiteHeader } from "@/components/sections/site-header";
-import { SiteFooter } from "@/components/sections/site-footer";
+import { SiteChrome } from "@/components/site-chrome";
 import { AnalyticsScripts } from "@/components/analytics-scripts";
 import "./globals.css";
 
@@ -27,13 +26,16 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   keywords: [
+    "wyłączniki PWP",
+    "wyłącznik przeciwpożarowy prądu",
     "przeciwpożarowy wyłącznik prądu",
-    "PWP",
-    "wyłącznik ppoż",
-    "CNBOP",
+    "zestawy PWP",
+    "certyfikowany wyłącznik PWP",
+    "wyłącznik PWP CNBOP",
     "dopuszczenie jednostkowe PWP",
-    "projekt PWP",
-    "produkcja PWP",
+    "produkcja wyłączników PWP",
+    "projekt wyłącznika przeciwpożarowego",
+    "uzgodnienie PWP z rzeczoznawcą",
   ],
   alternates: {
     canonical: "/",
@@ -87,9 +89,7 @@ export default function RootLayout({
       className={`${inter.variable} ${spaceGrotesk.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-ink text-paper antialiased">
-        <SiteHeader />
-        <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <SiteChrome>{children}</SiteChrome>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}

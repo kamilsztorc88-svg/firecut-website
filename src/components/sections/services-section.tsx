@@ -9,7 +9,12 @@ export function ServicesSection() {
     <section id="uslugi" className="py-24">
       <Container>
         <Reveal>
-          <SectionHeading label="Zakres usług" title="Co robimy" align="center" />
+          <SectionHeading
+            label="Zakres usług"
+            title="Co robimy"
+            align="center"
+            lead="Kompleksowa oferta obejmuje wyłączniki PWP i zestawy PWP — od projektu, przez uzgodnienie i produkcję, aż po montaż, uruchomienie oraz serwis."
+          />
         </Reveal>
 
         <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

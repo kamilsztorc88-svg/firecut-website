@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "FIRE CUT",
   tagline: "Przeciwpożarowy wyłącznik prądu PWP — projekt, produkcja i uruchomienie",
   description:
-    "Projektujemy, produkujemy, montujemy i uruchamiamy układy PWP. Rozwiązania na urządzeniach z dokumentacją CNBOP oraz w formule dopuszczenia jednostkowego.",
+    "Projekt, produkcja i uruchomienie certyfikowanych wyłączników PWP — zestawy z dokumentacją CNBOP, dopuszczenie jednostkowe, uzgodnienie z rzeczoznawcą.",
   url: process.env.NEXT_PUBLIC_SITE_URL || "https://firecut.pl",
   locale: "pl_PL",
   contact: {

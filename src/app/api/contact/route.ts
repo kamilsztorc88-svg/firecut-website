@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { isValidEmail, isValidPhone } from "@/lib/validation";
+import { mapConfiguratorStateToLeadCreateInput } from "@/lib/leads/reconcile";
+import { createLead } from "@/lib/leads/create-lead";
+import { isSameOriginRequest } from "@/lib/security/origin-check";
+import { checkRateLimit } from "@/lib/security/rate-limiter";
+import type { ConfiguratorState } from "@/types/configurator";
 
 interface ContactPayload {
   queryType?: string;
@@ -25,7 +30,27 @@ interface ContactPayload {
   honeypot?: string;
 }
 
+function getClientKey(request: Request): string {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  return forwardedFor?.split(",")[0]?.trim() || "unknown";
+}
+
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ ok: false, error: "Nieprawidłowe źródło żądania." }, { status: 403 });
+  }
+
+  const rateLimit = checkRateLimit(`contact:${getClientKey(request)}`, {
+    max: 10,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Zbyt wiele zgłoszeń. Spróbuj ponownie za chwilę." },
+      { status: 429, headers: { "Retry-After": String(Math.ceil((rateLimit.retryAfterMs ?? 0) / 1000)) } },
+    );
+  }
+
   let payload: ContactPayload;
 
   try {
@@ -59,9 +84,42 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, errors }, { status: 422 });
   }
 
-  // Integration point: forward `payload` to CRM/e-mail/CRM webhook here.
-  // Configure the destination via environment variables (e.g. CONTACT_WEBHOOK_URL)
-  // and swap this block for the real integration before going live.
+  const state: ConfiguratorState = {
+    queryType: payload.queryType ?? "",
+    objectType: payload.objectType ?? "",
+    powerSystem: payload.powerSystem ?? {},
+    unknownParameters: payload.unknownParameters ?? false,
+    scope: payload.scope ?? [],
+    documentTypes: payload.documentTypes ?? [],
+    fileNames: payload.fileNames ?? [],
+    contact: {
+      fullName,
+      company: contact.company ?? "",
+      nip: contact.nip ?? "",
+      phone,
+      email,
+      location,
+      plannedDate: contact.plannedDate ?? "",
+      notes: contact.notes ?? "",
+    },
+    consentContact: Boolean(payload.consentContact),
+    consentPrivacy: Boolean(payload.consentPrivacy),
+    consentProcessing: Boolean(payload.consentProcessing),
+    honeypot: payload.honeypot ?? "",
+  };
+
+  try {
+    await createLead(mapConfiguratorStateToLeadCreateInput(state));
+  } catch (err) {
+    console.error("[contact] failed to create lead:", err instanceof Error ? err.message : err);
+    return NextResponse.json(
+      { ok: false, error: "Nie udało się zapisać zgłoszenia. Spróbuj ponownie." },
+      { status: 500 },
+    );
+  }
+
+  // Legacy integration point kept as an additional side effect so any
+  // existing external webhook consumer keeps working unchanged.
   const webhookUrl = process.env.CONTACT_WEBHOOK_URL;
   if (webhookUrl) {
     try {
@@ -71,12 +129,8 @@ export async function POST(request: Request) {
         body: JSON.stringify(payload),
       });
     } catch {
-      // Swallow delivery errors so the user still gets a clear confirmation;
-      // log to server-side monitoring once one is configured.
       console.error("CONTACT_WEBHOOK_URL delivery failed");
     }
-  } else {
-    console.info("[contact] no CONTACT_WEBHOOK_URL configured — payload received:", payload);
   }
 
   return NextResponse.json({ ok: true });
