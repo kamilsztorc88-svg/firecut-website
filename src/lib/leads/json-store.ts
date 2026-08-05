@@ -1,5 +1,4 @@
-import { promises as fs } from "fs";
-import path from "path";
+import { put, get } from "@vercel/blob";
 import { randomUUID } from "crypto";
 import {
   LeadSchema,
@@ -11,19 +10,23 @@ import {
 import type { LeadListFilter, LeadStore } from "./store";
 import { formatLeadNumber } from "./lead-number";
 
-// LEADS_DATA_DIR lets tests point the store at an isolated temp directory;
-// production simply uses the repo-root /data folder.
-const DATA_DIR = process.env.LEADS_DATA_DIR ?? path.join(process.cwd(), "data");
-const LEADS_FILE = path.join(DATA_DIR, "leads.json");
+// A single private JSON blob acts as the lead database. Vercel's serverless
+// functions have no persistent local disk, so a filesystem-backed store
+// (the previous implementation) silently fails to persist writes in
+// production — this replaces it with Vercel Blob, read/written only with
+// the server-side BLOB_READ_WRITE_TOKEN (never exposed to the browser).
+const BLOB_PATHNAME = "leads/leads.json";
 
 interface LeadsFile {
   counter: number;
   leads: Lead[];
 }
 
-// Serializes all read-modify-write cycles within this process so concurrent
-// create/updateStatus calls never clobber each other. Not shared across
-// processes/instances — documented single-instance limitation (see README).
+// Serializes read-modify-write cycles within a single warm serverless
+// instance so concurrent create/updateStatus calls landing on the same
+// instance don't clobber each other. Does NOT coordinate across Vercel's
+// horizontally-scaled instances — documented limitation (see README);
+// a real database is the fix if/when traffic makes this a problem.
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 function withLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -37,22 +40,23 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 
 async function readLeadsFile(): Promise<LeadsFile> {
   try {
-    const raw = await fs.readFile(LEADS_FILE, "utf-8");
+    const result = await get(BLOB_PATHNAME, { access: "private", useCache: false });
+    if (!result || result.statusCode !== 200) return { counter: 0, leads: [] };
+    const raw = await new Response(result.stream).text();
     const parsed = JSON.parse(raw) as LeadsFile;
     return { counter: parsed.counter ?? 0, leads: parsed.leads ?? [] };
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      return { counter: 0, leads: [] };
-    }
-    throw err;
+  } catch {
+    return { counter: 0, leads: [] };
   }
 }
 
 async function writeLeadsFileAtomic(data: LeadsFile): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmpPath = `${LEADS_FILE}.${process.pid}.${Date.now()}.tmp`;
-  await fs.writeFile(tmpPath, JSON.stringify(data, null, 2), "utf-8");
-  await fs.rename(tmpPath, LEADS_FILE);
+  await put(BLOB_PATHNAME, JSON.stringify(data, null, 2), {
+    access: "private",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+  });
 }
 
 export const jsonLeadStore: LeadStore = {

@@ -1,17 +1,12 @@
-import { promises as fs } from "fs";
-import path from "path";
+import { put } from "@vercel/blob";
 import { randomUUID } from "crypto";
-
-// Mirrors the LEADS_DATA_DIR convention in lib/leads/json-store.ts so staged
-// attachments live next to leads.json and share the same test-isolation hook.
-const DATA_DIR = process.env.LEADS_DATA_DIR ?? path.join(process.cwd(), "data");
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-100);
 }
 
 // conversationId comes straight from the client request body and is used to
-// build a filesystem path below — must never allow path traversal (e.g.
+// build a blob pathname below — must never allow path traversal (e.g.
 // "../../"), so it's restricted to a safe identifier shape rather than just
 // stripped like a filename.
 function sanitizeConversationId(id: string): string {
@@ -35,28 +30,33 @@ export interface UploadableFile {
 }
 
 /**
- * Writes an uploaded file to a per-conversation staging folder. Nothing here
- * links the file to any Lead — that only happens later if the draft (which
- * carries this returned reference) is included in a confirmed `createLead`
- * call, per RODO (no persistence of contact-adjacent data before consent).
- * Files staged for a conversation that never confirms are simply left
- * orphaned on disk; see README for the documented manual-cleanup caveat.
+ * Writes an uploaded file to a private, per-conversation Vercel Blob (never
+ * a local disk — Vercel's serverless functions have no persistent
+ * filesystem). `storedPath` holds the blob's URL, readable only with the
+ * server-side BLOB_READ_WRITE_TOKEN, never exposed to the browser. Nothing
+ * here links the file to any Lead — that only happens later if the draft
+ * (which carries this returned reference) is included in a confirmed
+ * `createLead` call, per RODO (no persistence of contact-adjacent data
+ * before consent). Files staged for a conversation that never confirms are
+ * simply left orphaned in Blob storage; see README for the documented
+ * manual-cleanup caveat.
  */
 export async function saveStagedAttachment(
   conversationId: string,
   file: UploadableFile,
 ): Promise<StagedAttachment> {
-  const dir = path.join(DATA_DIR, "attachments", sanitizeConversationId(conversationId));
-  await fs.mkdir(dir, { recursive: true });
-
-  const storedName = `${randomUUID()}-${sanitizeFileName(file.name)}`;
-  const storedPath = path.join(dir, storedName);
+  const pathname = `attachments/${sanitizeConversationId(conversationId)}/${randomUUID()}-${sanitizeFileName(file.name)}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(storedPath, buffer);
+
+  const blob = await put(pathname, buffer, {
+    access: "private",
+    addRandomSuffix: false,
+    contentType: file.type || "application/octet-stream",
+  });
 
   return {
     name: file.name,
-    storedPath,
+    storedPath: blob.url,
     size: file.size,
     type: file.type,
   };

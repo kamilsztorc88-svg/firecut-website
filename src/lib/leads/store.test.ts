@@ -1,20 +1,37 @@
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { promises as fs } from "fs";
-import path from "path";
-import os from "os";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { LeadCreateInput } from "@/types/lead";
 
-const tempDir = path.join(os.tmpdir(), `fire-cut-leads-test-${process.pid}`);
+// In-memory stand-in for Vercel Blob storage so tests never hit the network
+// or need a real BLOB_READ_WRITE_TOKEN. vi.hoisted lets this Map be shared
+// between the mock factory (hoisted above imports) and the test body.
+const blobStore = vi.hoisted(() => new Map<string, string>());
 
-beforeEach(async () => {
-  vi.resetModules();
-  process.env.LEADS_DATA_DIR = tempDir;
-  await fs.rm(tempDir, { recursive: true, force: true });
-});
+vi.mock("@vercel/blob", () => ({
+  put: vi.fn(async (pathname: string, body: string) => {
+    blobStore.set(pathname, body);
+    return { url: `https://blob.test/${pathname}` };
+  }),
+  get: vi.fn(async (pathname: string) => {
+    const body = blobStore.get(pathname);
+    if (body === undefined) return null;
+    return {
+      statusCode: 200,
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(body));
+          controller.close();
+        },
+      }),
+      headers: new Headers(),
+      blob: { contentType: "application/json", size: body.length },
+    };
+  }),
+}));
 
-afterAll(async () => {
-  await fs.rm(tempDir, { recursive: true, force: true });
-  delete process.env.LEADS_DATA_DIR;
+const { jsonLeadStore } = await import("./json-store");
+
+beforeEach(() => {
+  blobStore.clear();
 });
 
 const baseInput: LeadCreateInput = {
@@ -27,7 +44,6 @@ const baseInput: LeadCreateInput = {
 
 describe("jsonLeadStore", () => {
   it("creates a lead with an assigned id, lead number, timestamp and default status", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     const lead = await jsonLeadStore.create(baseInput);
 
     expect(lead.leadId).toBeTruthy();
@@ -38,7 +54,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("assigns sequentially increasing lead numbers", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     const first = await jsonLeadStore.create(baseInput);
     const second = await jsonLeadStore.create(baseInput);
     expect(second.leadNumber).not.toBe(first.leadNumber);
@@ -49,7 +64,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("lists leads filtered by source and status", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     await jsonLeadStore.create(baseInput);
     await jsonLeadStore.create({ ...baseInput, source: "agent", conversationId: "conv-1" });
 
@@ -64,7 +78,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("updates lead status and persists it", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     const created = await jsonLeadStore.create(baseInput);
     const updated = await jsonLeadStore.updateStatus(created.leadId, "do kontaktu");
     expect(updated.leadStatus).toBe("do kontaktu");
@@ -74,7 +87,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("handles concurrent creates without clobbering entries (serialized writes)", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     const results = await Promise.all(
       Array.from({ length: 10 }, () => jsonLeadStore.create(baseInput)),
     );
@@ -86,7 +98,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("rejects creation without required contact method", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     await expect(
       jsonLeadStore.create({
         source: "form",
@@ -98,7 +109,6 @@ describe("jsonLeadStore", () => {
   });
 
   it("rejects creation without accepted consent", async () => {
-    const { jsonLeadStore } = await import("./json-store");
     await expect(
       jsonLeadStore.create({
         ...baseInput,

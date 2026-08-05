@@ -1,10 +1,31 @@
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { promises as fs } from "fs";
-import path from "path";
-import os from "os";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { LeadDraft } from "@/types/lead";
 
-const tempDir = path.join(os.tmpdir(), `fire-cut-tool-handlers-test-${process.pid}`);
+// In-memory stand-in for Vercel Blob storage — see src/lib/leads/store.test.ts
+// for the same pattern with more detail.
+const blobStore = vi.hoisted(() => new Map<string, string>());
+
+vi.mock("@vercel/blob", () => ({
+  put: vi.fn(async (pathname: string, body: string) => {
+    blobStore.set(pathname, body);
+    return { url: `https://blob.test/${pathname}` };
+  }),
+  get: vi.fn(async (pathname: string) => {
+    const body = blobStore.get(pathname);
+    if (body === undefined) return null;
+    return {
+      statusCode: 200,
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(body));
+          controller.close();
+        },
+      }),
+      headers: new Headers(),
+      blob: { contentType: "application/json", size: body.length },
+    };
+  }),
+}));
 
 const emptyDraft: LeadDraft = {};
 
@@ -14,15 +35,9 @@ const completeDraft: LeadDraft = {
   email: "jan@example.com",
 };
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.resetModules();
-  process.env.LEADS_DATA_DIR = tempDir;
-  await fs.rm(tempDir, { recursive: true, force: true });
-});
-
-afterAll(async () => {
-  await fs.rm(tempDir, { recursive: true, force: true });
-  delete process.env.LEADS_DATA_DIR;
+  blobStore.clear();
 });
 
 describe("executeTool: searchKnowledgeBase", () => {

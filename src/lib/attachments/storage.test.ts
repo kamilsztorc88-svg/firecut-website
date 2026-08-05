@@ -1,19 +1,20 @@
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
-import { promises as fs } from "fs";
-import path from "path";
-import os from "os";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const tempDir = path.join(os.tmpdir(), `fire-cut-attachments-test-${process.pid}`);
+// In-memory stand-in for Vercel Blob storage — see src/lib/leads/store.test.ts
+// for the same pattern with more detail.
+const blobStore = vi.hoisted(() => new Map<string, Buffer>());
 
-beforeEach(async () => {
-  vi.resetModules();
-  process.env.LEADS_DATA_DIR = tempDir;
-  await fs.rm(tempDir, { recursive: true, force: true });
-});
+vi.mock("@vercel/blob", () => ({
+  put: vi.fn(async (pathname: string, body: Buffer) => {
+    blobStore.set(pathname, body);
+    return { url: `https://blob.test/${pathname}`, pathname };
+  }),
+}));
 
-afterAll(async () => {
-  await fs.rm(tempDir, { recursive: true, force: true });
-  delete process.env.LEADS_DATA_DIR;
+const { saveStagedAttachment } = await import("./storage");
+
+beforeEach(() => {
+  blobStore.clear();
 });
 
 function fakeFile(name: string, content: string, type = "application/pdf") {
@@ -27,37 +28,31 @@ function fakeFile(name: string, content: string, type = "application/pdf") {
 }
 
 describe("saveStagedAttachment", () => {
-  it("writes the file under a per-conversation folder and returns a reference", async () => {
-    const { saveStagedAttachment } = await import("./storage");
+  it("writes the file under a per-conversation blob path and returns a reference", async () => {
     const ref = await saveStagedAttachment("conv-1", fakeFile("schemat.pdf", "hello world"));
 
     expect(ref.name).toBe("schemat.pdf");
     expect(ref.size).toBe(11);
     expect(ref.type).toBe("application/pdf");
-    expect(ref.storedPath).toContain(path.join("attachments", "conv-1"));
+    expect(ref.storedPath).toContain("attachments/conv-1/");
 
-    const written = await fs.readFile(ref.storedPath, "utf-8");
-    expect(written).toBe("hello world");
+    const pathname = ref.storedPath.replace("https://blob.test/", "");
+    expect(blobStore.get(pathname)?.toString("utf-8")).toBe("hello world");
   });
 
-  it("gives each upload a unique stored name even for the same original file name", async () => {
-    const { saveStagedAttachment } = await import("./storage");
+  it("gives each upload a unique blob path even for the same original file name", async () => {
     const first = await saveStagedAttachment("conv-1", fakeFile("schemat.pdf", "a"));
     const second = await saveStagedAttachment("conv-1", fakeFile("schemat.pdf", "b"));
     expect(first.storedPath).not.toBe(second.storedPath);
   });
 
-  it("strips path-traversal characters from conversationId so the file stays under the attachments dir", async () => {
-    const { saveStagedAttachment } = await import("./storage");
+  it("strips path-traversal characters from conversationId so the blob path stays under attachments/", async () => {
     const ref = await saveStagedAttachment("../../etc", fakeFile("a.pdf", "x"));
-    const attachmentsRoot = path.join(tempDir, "attachments");
-    const relative = path.relative(attachmentsRoot, ref.storedPath);
-    expect(relative.startsWith("..")).toBe(false);
-    expect(path.isAbsolute(relative)).toBe(false);
+    expect(ref.storedPath).toContain("attachments/etc/");
+    expect(ref.storedPath).not.toContain("..");
   });
 
   it("rejects a conversationId that sanitizes down to nothing", async () => {
-    const { saveStagedAttachment } = await import("./storage");
     await expect(saveStagedAttachment("../../", fakeFile("a.pdf", "x"))).rejects.toThrow();
   });
 });

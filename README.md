@@ -107,7 +107,7 @@ zapytanie sieciowe. To jest właściwa granica bezpieczeństwa, nie tylko treś�
 |---|---|---|
 | Wymaga klucza API | Nie | Tak — `AI_API_KEY` + `AI_MODEL` |
 | Logika | Deterministyczny skrypt (`src/lib/ai/mock/`), zero wywołań sieciowych do modelu | Prawdziwe wywołania Anthropic SDK (`src/lib/ai/agent-loop.ts`) z tool-use |
-| Zapis zgłoszeń | Prawdziwy — trafia do `/data/leads.json` i jest widoczny w `/admin` | Prawdziwy — identyczny zapis |
+| Zapis zgłoszeń | Prawdziwy — trafia do Vercel Blob i jest widoczny w `/admin` | Prawdziwy — identyczny zapis |
 | Zmiana w UI/API | Brak — `POST /api/agent/message` ma dokładnie ten sam kontrakt w obu trybach | Brak |
 
 Do lokalnych testów bez klucza API wystarczy zostawić `AI_AGENT_MODE=mock` (albo w ogóle
@@ -121,13 +121,12 @@ się nie zmienia.
    i tak powstanie, brakujące pola zostaną zapisane jako `"nieznane"`/`null`).
 3. Podaj imię/nazwę firmy oraz telefon lub e-mail (wymagany co najmniej jeden kontakt).
 4. Na ekranie podsumowania opcjonalnie kliknij **„Dodaj załącznik"** i wybierz plik —
-   trafia od razu na dysk (`/data/attachments/<conversationId>/...`), ale **nie** jest
-   jeszcze powiązany z żadnym zgłoszeniem.
+   trafia od razu do prywatnego magazynu Vercel Blob (`attachments/<conversationId>/...`),
+   ale **nie** jest jeszcze powiązany z żadnym zgłoszeniem.
 5. Zaznacz zgodę i kliknij **„Wyślij zgłoszenie"**.
-6. Sprawdź `/data/leads.json` — powinno pojawić się nowe zgłoszenie ze `source: "agent"`
-   i (jeśli dodano plik) wpisem w `attachments` wskazującym na plik z kroku 4.
-7. Zaloguj się do `/admin` (patrz niżej) i potwierdź, że to samo zgłoszenie jest widoczne
-   w tabeli, razem z ewentualnymi zgłoszeniami z formularza konfiguratora.
+6. Zaloguj się do `/admin` (patrz niżej) — powinno pojawić się nowe zgłoszenie ze
+   `source: "agent"` (jeśli dodano plik, będzie widoczny wpis w kolumnie załączników),
+   razem z ewentualnymi zgłoszeniami z formularza konfiguratora.
 
 `npx vitest run` pokrywa testami wszystkie moduły czysto funkcyjne (schemat, store,
 mechanizmy bezpieczeństwa, bazę wiedzy, skrypt mock, dispatcher narzędzi AI) — sama
@@ -144,12 +143,13 @@ sprawdzenie realnego przepływu w przeglądarce.
 - Model **nie może** samodzielnie wywołać zapisania zgłoszenia — narzędzie `createLead`
   wymaga `confirmed: true`, a tę flagę ustawia wyłącznie kliknięcie przycisku w UI
   (`src/components/chat/chat-widget-provider.tsx`, `handleConfirmSend`).
-- Załączniki przesłane w trakcie rozmowy są **stagowane** (zapisane na dysku, ale nie
-  powiązane z żadnym zgłoszeniem) do czasu potwierdzenia — patrz `src/lib/attachments/storage.ts`.
+- Załączniki przesłane w trakcie rozmowy są **stagowane** (zapisane jako prywatny plik
+  w Vercel Blob, ale nie powiązane z żadnym zgłoszeniem) do czasu potwierdzenia —
+  patrz `src/lib/attachments/storage.ts`.
   ⚠️ **Do zweryfikowania przed produkcją:** obecnie nic nie usuwa plików stagowanych dla
   rozmowy, która nigdy nie zostanie potwierdzona (np. klient zamknie kartę) — potrzebny
-  będzie okresowy sprzątacz (cron/cronjob) kasujący pliki starsze niż np. 24h w
-  `/data/attachments/`.
+  będzie okresowy sprzątacz kasujący pliki pod prefiksem `attachments/` starsze niż np.
+  24h (np. przez `list()` + `del()` z `@vercel/blob` w zaplanowanym Vercel Cron Jobie).
 - Treść surowej rozmowy **nigdy** nie trafia do powiadomienia e-mail — wysyłane jest
   tylko ustrukturyzowane podsumowanie (`src/lib/email/send-lead-notification.ts`).
 - Polityka prywatności (`/polityka-prywatnosci`) musi wprost wymieniać przetwarzanie
@@ -176,13 +176,17 @@ instancja liczy osobno. Jeśli to stanie się problemem, podmień implementację
 współdzieloną (np. Upstash Redis) za tym samym interfejsem `checkRateLimit()` — żadne
 miejsce wywołania nie wymaga zmiany.
 
-### Podłączenie prawdziwej bazy danych zamiast pliku JSON
+### Podłączenie prawdziwej bazy danych zamiast Vercel Blob
 
-Obecnie wszystkie zgłoszenia leżą w jednym pliku `/data/leads.json`
-(`src/lib/leads/json-store.ts`), z zapisem serializowanym w pamięci procesu (kolejka
-zapisu) — wystarczające dla małego/średniego ruchu na jednej instancji, ale **nie**
-współdzielone między wieloma instancjami ani odporne na utratę danych przy awarii
-dysku. Zmienna `DATABASE_URL` w `.env.example` jest zarezerwowanym, nieużywanym hakiem
+Obecnie wszystkie zgłoszenia leżą w jednym prywatnym pliku JSON w Vercel Blob
+(`src/lib/leads/json-store.ts`, wymaga zmiennej `BLOB_READ_WRITE_TOKEN` — patrz
+`.env.example`), z zapisem serializowanym w pamięci procesu (kolejka zapisu).
+**Ważne:** ta kolejka działa tylko w obrębie jednej "rozgrzanej" instancji
+serverless — nie koordynuje zapisów między równoległymi wywołaniami na różnych
+instancjach Vercela, więc przy realnym równoczesnym ruchu możliwa jest utrata
+zgłoszenia (dwa równoczesne zapisy nadpiszą się nawzajem). Wystarczające dla
+małego/średniego ruchu, ale **nie** jest to prawdziwa baza danych z transakcjami.
+Zmienna `DATABASE_URL` w `.env.example` jest zarezerwowanym, nieużywanym hakiem
 na przyszłość. Żeby podłączyć prawdziwą bazę:
 
 1. Zaimplementuj `LeadStore` (interfejs w `src/lib/leads/store.ts`) w nowym pliku, np.
@@ -231,7 +235,6 @@ src/
     validation.ts, analytics.ts, site-config.ts
   types/                   typy TypeScript dla treści, stanu formularza i schematu Lead
 content/                   pliki .md bazy wiedzy agenta (do uzupełnienia realną treścią)
-data/                      NOWY, gitignorowany: leads.json, attachments/ — stan runtime, nie treść strony
 public/
   brand/                   logo i grafiki marki
   videos/                  pliki wideo (hero + galeria)
