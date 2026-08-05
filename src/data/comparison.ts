@@ -2,7 +2,7 @@ import type { ComparisonPath } from "@/types/content";
 
 export const comparisonPaths: ComparisonPath[] = [
   {
-    title: "Rozwiązanie na urządzeniach z dokumentacją CNBOP",
+    title: "Certyfikowany wyłącznik PWP z dokumentacją CNBOP",
     audience:
       "Dla obiektów, w których można zastosować gotowe urządzenie lub kompletny zestaw o określonej konfiguracji.",
     benefits: [

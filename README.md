@@ -76,10 +76,13 @@ Wszystkie oznaczone są w kodzie czytelnym placeholderem w nawiasach kwadratowyc
 - **Treść galerii wideo** (`src/data/video-gallery.ts`) ma tytuły/opisy oznaczone jako
   robocze — nazwy plików pochodzą z automatycznie wygenerowanych materiałów, warto
   zweryfikować, co faktycznie przedstawiają, i doprecyzować opisy.
-- **Przesyłanie plików w konfiguratorze** (krok 5) działa w pełni po stronie
-  przeglądarki (wybór, podgląd nazw, usuwanie) i wysyła nazwy plików w payloadzie
-  JSON, ale **nie wysyła zawartości plików** — to wymaga integracji ze storage
-  (np. S3, Vercel Blob) zanim pójdzie na produkcję.
+- **Przesyłanie plików w konfiguratorze formularza** (krok 5, `/api/contact`) działa
+  w pełni po stronie przeglądarki (wybór, podgląd nazw, usuwanie) i wysyła tylko nazwy
+  plików w payloadzie JSON, **nie wysyła zawartości plików**. To inny mechanizm niż
+  załączniki w widżecie czatu AI (`/api/agent/attachment`), które **realnie zapisują
+  zawartość pliku na dysku** — patrz sekcja "Agent AI sprzedaży" niżej. Przed produkcją
+  warto ujednolicić oba mechanizmy albo świadomie zostawić formularz jako
+  tylko-nazwy-plików.
 - **`/api/contact`** waliduje i przyjmuje zgłoszenia, ale bez `CONTACT_WEBHOOK_URL`
   tylko je loguje po stronie serwera — podłącz docelowy CRM/e-mail przed startem.
 - Strony wymienione w `FIRE_CUT.MD` (np. `/wycena-pwp`, `/projekt-pwp`) nie zostały
@@ -89,19 +92,147 @@ Wszystkie oznaczone są w kodzie czytelnym placeholderem w nawiasach kwadratowyc
 - `npm audit` zgłasza dewelopingowe (nie produkcyjne) podatności w transytywnych
   zależnościach ESLint/PostCSS — nie wpływają na wysyłaną do przeglądarki stronę.
 
+## Agent AI sprzedaży (czat)
+
+Widżet czatu (przycisk w prawym dolnym rogu na każdej stronie poza `/admin`) prowadzi
+rozmowę kwalifikującą klienta i — dopiero po jego wyraźnym potwierdzeniu na ekranie
+podsumowania — tworzy zgłoszenie w **tym samym** magazynie danych co formularz
+konfiguratora (`src/lib/leads/`). Model może wykonać wyłącznie jedną z sześciu z góry
+zdefiniowanych, walidowanych akcji (`src/lib/ai/tools.ts`) — nigdy dowolny kod czy
+zapytanie sieciowe. To jest właściwa granica bezpieczeństwa, nie tylko treść promptu.
+
+### Tryb mock vs. live
+
+| | `AI_AGENT_MODE=mock` (domyślny) | `AI_AGENT_MODE=live` |
+|---|---|---|
+| Wymaga klucza API | Nie | Tak — `AI_API_KEY` + `AI_MODEL` |
+| Logika | Deterministyczny skrypt (`src/lib/ai/mock/`), zero wywołań sieciowych do modelu | Prawdziwe wywołania Anthropic SDK (`src/lib/ai/agent-loop.ts`) z tool-use |
+| Zapis zgłoszeń | Prawdziwy — trafia do `/data/leads.json` i jest widoczny w `/admin` | Prawdziwy — identyczny zapis |
+| Zmiana w UI/API | Brak — `POST /api/agent/message` ma dokładnie ten sam kontrakt w obu trybach | Brak |
+
+Do lokalnych testów bez klucza API wystarczy zostawić `AI_AGENT_MODE=mock` (albo w ogóle
+pominąć tę zmienną). Włączenie trybu `live` to tylko ustawienie dwóch zmiennych — kod
+się nie zmienia.
+
+### Test całej ścieżki „rozmowa → zgłoszenie"
+
+1. `npm run dev`, otwórz stronę, kliknij przycisk czatu.
+2. Odpowiedz na pytania (w trybie mock można swobodnie klikać „Nie wiem" — zgłoszenie
+   i tak powstanie, brakujące pola zostaną zapisane jako `"nieznane"`/`null`).
+3. Podaj imię/nazwę firmy oraz telefon lub e-mail (wymagany co najmniej jeden kontakt).
+4. Na ekranie podsumowania opcjonalnie kliknij **„Dodaj załącznik"** i wybierz plik —
+   trafia od razu na dysk (`/data/attachments/<conversationId>/...`), ale **nie** jest
+   jeszcze powiązany z żadnym zgłoszeniem.
+5. Zaznacz zgodę i kliknij **„Wyślij zgłoszenie"**.
+6. Sprawdź `/data/leads.json` — powinno pojawić się nowe zgłoszenie ze `source: "agent"`
+   i (jeśli dodano plik) wpisem w `attachments` wskazującym na plik z kroku 4.
+7. Zaloguj się do `/admin` (patrz niżej) i potwierdź, że to samo zgłoszenie jest widoczne
+   w tabeli, razem z ewentualnymi zgłoszeniami z formularza konfiguratora.
+
+`npx vitest run` pokrywa testami wszystkie moduły czysto funkcyjne (schemat, store,
+mechanizmy bezpieczeństwa, bazę wiedzy, skrypt mock, dispatcher narzędzi AI) — sama
+integracja UI ↔ API jest testowana ręcznie wg kroków powyżej, bo to jedyny sposób na
+sprawdzenie realnego przepływu w przeglądarce.
+
+### RODO — co już jest zrobione, co zweryfikować przed produkcją
+
+- Żadne dane kontaktowe/treść rozmowy nie są zapisywane, dopóki klient nie kliknie
+  „Wyślij zgłoszenie" na ekranie podsumowania — do tego momentu wersja robocza
+  (`draft`) żyje wyłącznie w `sessionStorage` przeglądarki klienta i jest odsyłana do
+  serwera tylko w ramach bieżącego zapytania (nie jest nigdzie po stronie serwera
+  trwale zapisywana).
+- Model **nie może** samodzielnie wywołać zapisania zgłoszenia — narzędzie `createLead`
+  wymaga `confirmed: true`, a tę flagę ustawia wyłącznie kliknięcie przycisku w UI
+  (`src/components/chat/chat-widget-provider.tsx`, `handleConfirmSend`).
+- Załączniki przesłane w trakcie rozmowy są **stagowane** (zapisane na dysku, ale nie
+  powiązane z żadnym zgłoszeniem) do czasu potwierdzenia — patrz `src/lib/attachments/storage.ts`.
+  ⚠️ **Do zweryfikowania przed produkcją:** obecnie nic nie usuwa plików stagowanych dla
+  rozmowy, która nigdy nie zostanie potwierdzona (np. klient zamknie kartę) — potrzebny
+  będzie okresowy sprzątacz (cron/cronjob) kasujący pliki starsze niż np. 24h w
+  `/data/attachments/`.
+- Treść surowej rozmowy **nigdy** nie trafia do powiadomienia e-mail — wysyłane jest
+  tylko ustrukturyzowane podsumowanie (`src/lib/email/send-lead-notification.ts`).
+- Polityka prywatności (`/polityka-prywatnosci`) musi wprost wymieniać przetwarzanie
+  danych przez asystenta AI — treść nadal wymaga przeglądu prawnika/IOD (patrz sekcja
+  wyżej "Dane, które trzeba uzupełnić przed publikacją").
+
+### Panel administracyjny (`/admin`)
+
+Gate'owany pojedynczym współdzielonym tokenem (`ADMIN_ACCESS_TOKEN`), nie prawdziwym
+systemem kont użytkowników — logowanie (`/admin/login`) ustawia zaszyfrowane
+(SHA-256), httpOnly, `SameSite=lax` ciasteczko sesji ważne 12h.
+⚠️ To jest **podstawowa** ochrona wystarczająca do wewnętrznego użytku przez mały
+zespół z jednym wspólnym hasłem — nie zastępuje prawdziwego systemu kont z osobnymi
+loginami, rolami ani logiem audytowym. Przed udostępnieniem panelu większej liczbie
+osób rozważ doklejenie prawdziwego auth (np. NextAuth) w miejscu `admin-auth.ts`.
+
+### Limit zapytań (rate limiting)
+
+`src/lib/security/rate-limiter.ts` to prosty licznik w pamięci procesu (fixed window).
+⚠️ **Działa tylko w obrębie jednego procesu/instancji Next.js.** Przy wdrożeniu za
+load-balancerem z wieloma instancjami (albo na platformie serverless, gdzie każde
+zapytanie może trafić do innej instancji) limity nie będą współdzielone — każda
+instancja liczy osobno. Jeśli to stanie się problemem, podmień implementację na
+współdzieloną (np. Upstash Redis) za tym samym interfejsem `checkRateLimit()` — żadne
+miejsce wywołania nie wymaga zmiany.
+
+### Podłączenie prawdziwej bazy danych zamiast pliku JSON
+
+Obecnie wszystkie zgłoszenia leżą w jednym pliku `/data/leads.json`
+(`src/lib/leads/json-store.ts`), z zapisem serializowanym w pamięci procesu (kolejka
+zapisu) — wystarczające dla małego/średniego ruchu na jednej instancji, ale **nie**
+współdzielone między wieloma instancjami ani odporne na utratę danych przy awarii
+dysku. Zmienna `DATABASE_URL` w `.env.example` jest zarezerwowanym, nieużywanym hakiem
+na przyszłość. Żeby podłączyć prawdziwą bazę:
+
+1. Zaimplementuj `LeadStore` (interfejs w `src/lib/leads/store.ts`) w nowym pliku, np.
+   `src/lib/leads/postgres-store.ts`, czytającym `DATABASE_URL`.
+2. W `src/lib/leads/store.ts` podmień eksportowany `leadStore` na nową implementację.
+3. Żadne inne miejsce w kodzie (routy API, `tool-handlers.ts`, panel admina) nie
+   wymaga zmian — wszystkie korzystają wyłącznie z interfejsu `LeadStore`.
+
+### Podmiana dostawcy e-mail
+
+`src/lib/email/send-lead-notification.ts` woła bezpośrednio HTTP API Resend przez
+`fetch` (zero zależności SDK). Podmiana na inny serwis (Postmark, Mailgun, Brevo) to
+edycja wyłącznie tego jednego pliku — kontrakt funkcji (`sendLeadNotification(lead)`)
+zostaje bez zmian.
+
+### Podmiana modelu AI
+
+`AI_MODEL` w `.env.local` przyjmuje dowolny identyfikator modelu obsługiwany przez
+Anthropic SDK (np. `claude-sonnet-5`). Nie wymaga zmian w kodzie — `src/lib/ai/provider.ts`
+czyta tę zmienną przy każdym wywołaniu.
+
 ## Struktura projektu
 
 ```
 src/
-  app/                  strony (App Router), layout, metadata, sitemap, robots, API
+  app/
+    api/
+      contact/            formularz konfiguratora → createLead()
+      agent/               message/ (tura czatu), attachment/ (staging plików)
+      leads/               panel admina: lista + zmiana statusu
+      admin/               logowanie/wylogowanie tokenem
+    admin/                 strony panelu (chronione layoutem z bramką tokenu)
   components/
-    sections/           sekcje strony głównej (hero, usługi, FAQ, stopka...)
-    forms/               konfigurator wyceny (kroki + orkiestracja)
-    ui/                  współdzielone elementy (przyciski, ikony, karty)
-  data/                  treści sekcji — edytowalne bez zmian w komponentach
-  lib/                   walidacja, analityka, konfiguracja strony
-  types/                 typy TypeScript dla treści i stanu formularza
+    sections/              sekcje strony głównej (hero, usługi, FAQ, stopka...)
+    forms/                 konfigurator wyceny (kroki + orkiestracja)
+    chat/                  widżet czatu z agentem AI
+    ui/                    współdzielone elementy (przyciski, ikony, karty)
+  data/                    treści sekcji — edytowalne bez zmian w komponentach
+  lib/
+    leads/                 schemat Lead, JSON store, mapowanie formularza → Lead
+    ai/                    prompt systemowy, narzędzia (tool-use), agent-loop, tryb mock
+    knowledge-base/        wyszukiwanie w treściach z content/*.md
+    security/              rate-limiter, origin-check, prompt-guard, admin-auth, walidacja załączników
+    attachments/            zapis stagowanych plików na dysk
+    email/                  wysyłka powiadomienia o nowym zgłoszeniu
+    validation.ts, analytics.ts, site-config.ts
+  types/                   typy TypeScript dla treści, stanu formularza i schematu Lead
+content/                   pliki .md bazy wiedzy agenta (do uzupełnienia realną treścią)
+data/                      NOWY, gitignorowany: leads.json, attachments/ — stan runtime, nie treść strony
 public/
-  brand/                 logo i grafiki marki
-  videos/                pliki wideo (hero + galeria)
+  brand/                   logo i grafiki marki
+  videos/                  pliki wideo (hero + galeria)
 ```
