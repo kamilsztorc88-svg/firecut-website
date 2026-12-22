@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { siteConfig } from "@/lib/site-config";
+import { buildPageMetadata } from "@/lib/seo";
+import { sitePages } from "@/lib/site-pages";
 
-export const metadata: Metadata = {
-  title: "Polityka prywatności",
-  description: "Zasady przetwarzania danych osobowych przez " + siteConfig.name + ".",
-  robots: { index: false, follow: true },
-};
+const page = sitePages.find((p) => p.path === "/polityka-prywatnosci")!;
+
+export const metadata: Metadata = buildPageMetadata({
+  path: page.path,
+  title: page.title,
+  description: page.description,
+  noindex: !page.indexable,
+});
 
 export default function PrivacyPolicyPage() {
   return (

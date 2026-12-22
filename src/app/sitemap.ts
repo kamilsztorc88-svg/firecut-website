@@ -1,21 +1,17 @@
 import type { MetadataRoute } from "next";
-import { siteConfig } from "@/lib/site-config";
+import { absoluteUrl } from "@/lib/seo";
+import { indexablePages } from "@/lib/site-pages";
 
+/**
+ * Tylko strony indeksowalne i z REALNĄ datą ostatniej zmiany treści (patrz
+ * lib/site-pages.ts). Strony noindex nie mogą być w sitemap — Search Console
+ * zgłasza to jako błąd „Przesłany adres URL jest oznaczony jako noindex”.
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
-
-  return [
-    {
-      url: siteConfig.url,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-    {
-      url: `${siteConfig.url}/polityka-prywatnosci`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-  ];
+  return indexablePages.map((page) => ({
+    url: absoluteUrl(page.path),
+    lastModified: page.lastModified,
+    changeFrequency: page.changeFrequency,
+    priority: page.priority,
+  }));
 }
