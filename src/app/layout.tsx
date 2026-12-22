@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { siteConfig } from "@/lib/site-config";
+import { defaultOgImage, defaultOpenGraph } from "@/lib/seo";
+import { serializeJsonLd, siteJsonLdGraph } from "@/lib/structured-data";
 import { SiteChrome } from "@/components/site-chrome";
 import { AnalyticsScripts } from "@/components/analytics-scripts";
 import "./globals.css";
@@ -37,45 +39,24 @@ export const metadata: Metadata = {
     "projekt wyłącznika przeciwpożarowego",
     "uzgodnienie PWP z rzeczoznawcą",
   ],
-  alternates: {
-    canonical: "/",
-  },
+  // Celowo BRAK `alternates.canonical` w layoucie: Next.js dziedziczyłby go do
+  // każdej podstrony i wskazywał na stronę główną. Canonical i og:url ustawia
+  // każda strona sama przez buildPageMetadata() z lib/seo.ts.
   openGraph: {
-    type: "website",
-    locale: siteConfig.locale,
-    url: siteConfig.url,
-    siteName: siteConfig.name,
+    ...defaultOpenGraph,
     title: siteConfig.tagline,
     description: siteConfig.description,
-    images: [
-      {
-        url: "/brand/logo-white-stacked.png",
-        width: 1024,
-        height: 1536,
-        alt: `${siteConfig.name} — logo`,
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: siteConfig.tagline,
     description: siteConfig.description,
-    images: ["/brand/logo-white-stacked.png"],
+    images: [defaultOgImage.url],
   },
   robots: {
     index: true,
     follow: true,
   },
-};
-
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: siteConfig.name,
-  url: siteConfig.url,
-  logo: `${siteConfig.url}/brand/logo-white-stacked.png`,
-  description: siteConfig.description,
-  areaServed: "PL",
 };
 
 export default function RootLayout({
@@ -92,7 +73,7 @@ export default function RootLayout({
         <SiteChrome>{children}</SiteChrome>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLdGraph) }}
         />
         <AnalyticsScripts />
       </body>

@@ -11,6 +11,9 @@ export const siteConfig = {
     email: "biuro@bauenergy.pl",
     emailHref: "mailto:biuro@bauenergy.pl",
     address: "ul. Mieczysława Karłowicza 13/5, 40-145 Katowice",
+    // Pola składowe adresu — dla danych strukturalnych (schema.org PostalAddress).
+    streetAddress: "ul. Mieczysława Karłowicza 13/5",
+    postalCode: "40-145",
     city: "Katowice",
   },
   company: {
