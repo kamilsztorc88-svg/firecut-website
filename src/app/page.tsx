@@ -1,4 +1,3 @@
-import { buildPageMetadata } from "@/lib/seo";
 import { Hero } from "@/components/sections/hero";
 import { ProblemSolution } from "@/components/sections/problem-solution";
 import { ServicesSection } from "@/components/sections/services-section";
@@ -12,8 +11,6 @@ import { SegmentsSection } from "@/components/sections/segments-section";
 import { WhyUsSection } from "@/components/sections/why-us-section";
 import { FaqSection } from "@/components/sections/faq-section";
 import { FinalCtaSection } from "@/components/sections/final-cta-section";
-
-export const metadata = buildPageMetadata({ path: "/" });
 
 export default function Home() {
   return (
