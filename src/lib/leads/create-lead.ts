@@ -1,5 +1,6 @@
 import { leadStore } from "./store";
 import { sendLeadNotification } from "@/lib/email/send-lead-notification";
+import { sendCustomerConfirmation } from "@/lib/email/send-customer-confirmation";
 import type { Lead, LeadCreateInput } from "@/types/lead";
 
 /**
@@ -11,9 +12,12 @@ import type { Lead, LeadCreateInput } from "@/types/lead";
 export async function createLead(input: LeadCreateInput): Promise<Lead> {
   const lead = await leadStore.create(input);
 
-  // Notification failures must never block the customer-facing confirmation —
+  // Notification/confirmation failures must never block the API response —
   // the lead is already safely persisted at this point.
-  await sendLeadNotification(lead).catch(() => undefined);
+  await Promise.all([
+    sendLeadNotification(lead).catch(() => undefined),
+    sendCustomerConfirmation(lead).catch(() => undefined),
+  ]);
 
   return lead;
 }
