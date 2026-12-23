@@ -47,7 +47,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden lg:block">
-          <Button href="#konfigurator" variant="primary" className="px-5 py-2.5 text-xs">
+          <Button href="/#konfigurator" variant="primary" className="px-5 py-2.5 text-xs">
             {primaryCtas.wycenPwp}
           </Button>
         </div>
@@ -97,7 +97,7 @@ export function SiteHeader() {
                 </motion.a>
               ))}
             </nav>
-            <Button href="#konfigurator" variant="primary" onClick={() => setMenuOpen(false)} className="w-full">
+            <Button href="/#konfigurator" variant="primary" onClick={() => setMenuOpen(false)} className="w-full">
               {primaryCtas.wycenPwp}
             </Button>
           </motion.div>

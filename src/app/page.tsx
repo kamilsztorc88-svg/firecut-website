@@ -10,6 +10,7 @@ import { VideoGallerySection } from "@/components/sections/video-gallery-section
 import { ExpertiseSection } from "@/components/sections/expertise-section";
 import { SegmentsSection } from "@/components/sections/segments-section";
 import { WhyUsSection } from "@/components/sections/why-us-section";
+import { KnowledgePreviewSection } from "@/components/sections/knowledge-preview-section";
 import { FaqSection } from "@/components/sections/faq-section";
 import { FinalCtaSection } from "@/components/sections/final-cta-section";
 
@@ -29,6 +30,7 @@ export default function Home() {
       <ExpertiseSection />
       <SegmentsSection />
       <WhyUsSection />
+      <KnowledgePreviewSection />
       <FaqSection />
       <FinalCtaSection />
     </>

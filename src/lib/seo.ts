@@ -34,6 +34,8 @@ interface PageMetadataInput {
   title?: string;
   description?: string;
   noindex?: boolean;
+  /** Podaj dla artykułów — og:type zmieni się na "article" z datami publikacji. */
+  article?: { publishedTime: string; modifiedTime: string };
 }
 
 /**
@@ -49,6 +51,7 @@ export function buildPageMetadata({
   title,
   description,
   noindex = false,
+  article,
 }: PageMetadataInput): Metadata {
   const url = absoluteUrl(path);
   const socialTitle = title ? `${title} — ${siteConfig.name}` : siteConfig.tagline;
@@ -60,6 +63,13 @@ export function buildPageMetadata({
     alternates: { canonical: url },
     openGraph: {
       ...defaultOpenGraph,
+      ...(article
+        ? {
+            type: "article" as const,
+            publishedTime: article.publishedTime,
+            modifiedTime: article.modifiedTime,
+          }
+        : {}),
       url,
       title: socialTitle,
       description: socialDescription,

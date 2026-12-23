@@ -1,5 +1,12 @@
 import { siteConfig } from "./site-config";
-import { absoluteUrl } from "./seo";
+import { absoluteUrl, defaultOgImage } from "./seo";
+import { stripLinks } from "./rich-text";
+import {
+  KNOWLEDGE_BASE_PATH,
+  KNOWLEDGE_BASE_TITLE,
+  articlePath,
+  type Article,
+} from "@/content/articles";
 
 const base = siteConfig.url.replace(/\/+$/, "");
 export const ORGANIZATION_ID = `${base}/#organization`;
@@ -72,4 +79,79 @@ export const siteJsonLdGraph = {
  */
 export function serializeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+export interface BreadcrumbItem {
+  name: string;
+  path: string;
+}
+
+export function breadcrumbJsonLd(items: BreadcrumbItem[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: absoluteUrl(item.path),
+    })),
+  };
+}
+
+export function faqJsonLd(faq: { question: string; answer: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((entry) => ({
+      "@type": "Question",
+      name: entry.question,
+      acceptedAnswer: { "@type": "Answer", text: stripLinks(entry.answer) },
+    })),
+  };
+}
+
+export function articleJsonLd(article: Article) {
+  const url = absoluteUrl(articlePath(article));
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": `${url}#article`,
+    headline: article.title,
+    description: article.description,
+    inLanguage: "pl-PL",
+    datePublished: article.datePublished,
+    dateModified: article.dateModified,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    image: [absoluteUrl(defaultOgImage.url)],
+    isPartOf: { "@id": WEBSITE_ID },
+    // Autor i wydawca podani wprost (nie tylko przez @id), bo Google oczekuje
+    // nazwy autora w samym obiekcie Article.
+    author: { "@type": "Organization", "@id": ORGANIZATION_ID, name: siteConfig.name, url: base },
+    publisher: { "@type": "Organization", "@id": ORGANIZATION_ID, name: siteConfig.name, url: base },
+    citation: article.sources.map((source) => source.url),
+  };
+}
+
+export function knowledgeBaseJsonLd(list: Article[], description: string) {
+  const url = absoluteUrl(KNOWLEDGE_BASE_PATH);
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${url}#collection`,
+    name: KNOWLEDGE_BASE_TITLE,
+    description,
+    url,
+    inLanguage: "pl-PL",
+    isPartOf: { "@id": WEBSITE_ID },
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: list.map((article, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteUrl(articlePath(article)),
+        name: article.title,
+      })),
+    },
+  };
 }

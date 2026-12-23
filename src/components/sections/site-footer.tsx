@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { Logo } from "@/components/ui/logo";
 import { Icon } from "@/components/ui/icons";
@@ -68,9 +69,9 @@ export function SiteFooter() {
             <ul className="mt-5 flex flex-col gap-2.5">
               {services.slice(0, 7).map((service) => (
                 <li key={service.slug}>
-                  <a href="#uslugi" className="text-sm text-mist hover:text-paper">
+                  <Link href="/#uslugi" className="text-sm text-mist hover:text-paper">
                     {service.title}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -94,6 +95,9 @@ export function SiteFooter() {
         <div className="mt-16 flex flex-col gap-4 border-t border-steel py-8 text-xs text-mist-dim sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} {siteConfig.company.legalName}. Wszelkie prawa zastrzeżone.</p>
           <div className="flex gap-6">
+            <Link href="/baza-wiedzy" className="hover:text-paper">
+              Baza wiedzy
+            </Link>
             <a href="/polityka-prywatnosci" className="hover:text-paper">
               Polityka prywatności
             </a>

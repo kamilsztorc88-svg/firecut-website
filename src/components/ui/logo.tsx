@@ -4,7 +4,7 @@ import { ShieldCutIcon } from "./icons";
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <Link
-      href="#start"
+      href="/"
       className={`inline-flex items-center gap-2.5 text-paper ${className}`}
       aria-label="FIRE CUT — strona główna"
     >
