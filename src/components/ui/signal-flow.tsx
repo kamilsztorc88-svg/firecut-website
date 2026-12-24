@@ -1,55 +1,62 @@
-"use client";
-
-import { useReducedMotion, motion } from "framer-motion";
 import type { IconKey } from "@/types/content";
 import { Icon } from "./icons";
 
-const nodes: { label: string; icon: IconKey }[] = [
-  { label: "Przycisk PWP", icon: "power" },
-  { label: "Linia sterująca", icon: "signal" },
-  { label: "Układ wykonawczy", icon: "select" },
-  { label: "Rozdzielnica", icon: "factory" },
-  { label: "Potwierdzenie zadziałania", icon: "check" },
+const steps: { label: string; description: string; icon: IconKey }[] = [
+  {
+    label: "Przycisk PWP",
+    description: "Uruchamia wyłączenie zasilania w razie pożaru.",
+    icon: "power",
+  },
+  {
+    label: "Linia sterująca",
+    description: "Przekazuje sygnał z przycisku do aparatu wykonawczego.",
+    icon: "signal",
+  },
+  {
+    label: "Układ wykonawczy",
+    description: "Otwiera rozłącznik i odcina dopływ prądu.",
+    icon: "select",
+  },
+  {
+    label: "Rozdzielnica",
+    description: "Obwody są bez napięcia, poza tymi potrzebnymi podczas pożaru.",
+    icon: "factory",
+  },
+  {
+    label: "Potwierdzenie zadziałania",
+    description: "Sygnalizacja pokazuje, że wyłączenie nastąpiło.",
+    icon: "check",
+  },
 ];
 
+/**
+ * Pięć równych kolumn (poziomo od lg) lub oś pionowa na mniejszych ekranach.
+ * Łącznik jest pozycjonowany względem kółka, więc długość podpisu nie przesuwa linii.
+ */
 export function SignalFlow() {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <div className="flex flex-col gap-0 md:flex-row md:items-center">
-      {nodes.map((node, i) => (
-        <div key={node.label} className="flex flex-1 flex-col items-center md:flex-row">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-steel-light bg-graphite">
-              <Icon name={node.icon} className="h-7 w-7 text-alarm" />
-            </div>
-            <span className="max-w-[9rem] text-xs font-medium uppercase tracking-wide text-mist">
-              {node.label}
-            </span>
-          </div>
-
-          {i < nodes.length - 1 && (
-            <div className="relative my-4 h-10 w-px shrink-0 self-stretch bg-steel md:my-0 md:h-px md:w-full md:min-w-[2rem] md:self-auto">
-              {!reduceMotion && (
-                <>
-                  <motion.span
-                    aria-hidden
-                    className="absolute left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-alarm md:hidden"
-                    animate={{ top: ["0%", "100%"] }}
-                    transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.25, ease: "linear" }}
-                  />
-                  <motion.span
-                    aria-hidden
-                    className="absolute top-1/2 hidden h-2 w-2 -translate-y-1/2 rounded-full bg-alarm md:block"
-                    animate={{ left: ["0%", "100%"] }}
-                    transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.25, ease: "linear" }}
-                  />
-                </>
-              )}
-            </div>
+    <ol className="flex flex-col lg:grid lg:grid-cols-5">
+      {steps.map((step, i) => (
+        <li
+          key={step.label}
+          className="relative flex gap-5 pb-8 last:pb-0 lg:flex-col lg:items-center lg:gap-4 lg:px-3 lg:pb-0 lg:text-center"
+        >
+          {i < steps.length - 1 && (
+            <span
+              aria-hidden
+              className="absolute left-7 top-[3.75rem] h-[calc(100%-4rem)] w-px bg-steel-light lg:left-[calc(50%+2.25rem)] lg:top-7 lg:h-px lg:w-[calc(100%-4.5rem)]"
+            />
           )}
-        </div>
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-steel-light bg-graphite">
+            <Icon name={step.icon} className="h-6 w-6 text-alarm" />
+          </div>
+          <div>
+            <span className="text-[11px] font-semibold tracking-[0.2em] text-alarm">0{i + 1}</span>
+            <h3 className="mt-1 text-sm font-semibold uppercase tracking-wide text-paper">{step.label}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-mist">{step.description}</p>
+          </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }

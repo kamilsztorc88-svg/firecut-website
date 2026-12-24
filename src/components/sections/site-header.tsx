@@ -31,23 +31,23 @@ export function SiteHeader() {
         scrolled ? "bg-ink/90 backdrop-blur-md border-b border-steel/60" : "bg-transparent"
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 md:px-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 md:px-10">
         <Logo />
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {navLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="rounded-sm px-3 py-2 text-xs font-medium uppercase tracking-wide text-mist transition-colors hover:text-paper"
+              className="whitespace-nowrap rounded-sm px-2.5 py-2 text-xs font-medium uppercase tracking-wide text-mist transition-colors hover:text-paper"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden lg:block">
-          <Button href="/#konfigurator" variant="primary" className="px-5 py-2.5 text-xs">
+        <div className="hidden xl:block">
+          <Button href="/#konfigurator" variant="primary" className="whitespace-nowrap px-5 py-2.5 text-xs">
             {primaryCtas.wycenPwp}
           </Button>
         </div>
@@ -57,7 +57,7 @@ export function SiteHeader() {
           aria-label={menuOpen ? "Zamknij menu" : "Otwórz menu"}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((v) => !v)}
-          className="flex h-10 w-10 flex-col items-center justify-center gap-1.5 lg:hidden"
+          className="flex h-10 w-10 flex-col items-center justify-center gap-1.5 xl:hidden"
         >
           <span
             className={`h-0.5 w-6 bg-paper transition-transform duration-200 ${
@@ -80,7 +80,7 @@ export function SiteHeader() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 top-16 z-40 flex flex-col justify-between bg-ink px-6 pb-10 pt-8 lg:hidden"
+            className="fixed inset-0 top-16 z-40 flex flex-col justify-between gap-6 overflow-y-auto bg-ink px-6 pb-10 pt-8 xl:hidden"
           >
             <nav className="flex flex-col gap-1">
               {navLinks.map((link, i) => (
