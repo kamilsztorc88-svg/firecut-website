@@ -13,9 +13,10 @@ export function absoluteUrl(path = "/"): string {
 }
 
 export const defaultOgImage = {
-  url: "/brand/logo-white-stacked.png",
-  width: 1024,
-  height: 1536,
+  // Karta 1200x630 na ciemnym tle: białe logo z przezroczystością znikało na jasnych podglądach.
+  url: "/brand/og-fire-cut.jpg",
+  width: 1200,
+  height: 630,
   alt: `${siteConfig.name} — logo`,
 };
 

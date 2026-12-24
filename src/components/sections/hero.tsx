@@ -31,12 +31,11 @@ export function Hero() {
             autoPlay
             muted
             playsInline
-            poster="/brand/product-nameplate.png"
+            poster="/brand/hero-poster.jpg"
             onError={() => setVideoFailed(true)}
             onEnded={() => setVideoEnded(true)}
           >
             <source src="/videos/hero-pwp.mp4" type="video/mp4" />
-            <source src="/videos/hero-pwp.webm" type="video/webm" />
           </video>
         ) : (
           <Image
