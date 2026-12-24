@@ -37,8 +37,8 @@ export function ProductionSection() {
           <Reveal delay={0.15}>
             <div className="relative aspect-[4/5] overflow-hidden rounded-lg border border-steel">
               <Image
-                src="/brand/product-nameplate.png"
-                alt="Tabliczka znamionowa urządzenia FIRE CUT zamontowana na obudowie rozdzielnicy"
+                src="/photos/pwp-wnetrze-rozdzielnicy.jpg"
+                alt="Wnętrze rozdzielnicy przeciwpożarowego wyłącznika prądu: rozłącznik i opisane zaciski zasilania"
                 fill
                 className="object-cover"
                 sizes="(min-width: 1024px) 480px, 100vw"

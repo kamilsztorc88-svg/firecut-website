@@ -31,7 +31,7 @@ export function Hero() {
             autoPlay
             muted
             playsInline
-            poster="/brand/hero-poster.jpg"
+            poster="/photos/pwp-obudowa-z-przyciskiem.jpg"
             onError={() => setVideoFailed(true)}
             onEnded={() => setVideoEnded(true)}
           >
@@ -39,8 +39,8 @@ export function Hero() {
           </video>
         ) : (
           <Image
-            src="/brand/product-nameplate.png"
-            alt="FIRE CUT — układ przeciwpożarowego wyłącznika prądu"
+            src="/photos/pwp-obudowa-z-przyciskiem.jpg"
+            alt="Obudowa przeciwpożarowego wyłącznika prądu z przyciskiem uruchamiającym"
             fill
             priority
             className="object-cover"
